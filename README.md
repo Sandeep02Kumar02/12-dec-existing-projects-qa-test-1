@@ -1,6 +1,6 @@
 # hello_world
 
-A minimal "Hello, World!" HTTP server built with Node.js and its built-in `http` module. Every request — regardless of HTTP method or URL path — is handled by the same catch-all handler; body-bearing methods such as GET and POST receive the plain-text greeting, while a `HEAD` request receives the same status and headers without a response body. (Source: package.json:L4, server.js:L35-L39)
+A minimal "Hello, World!" HTTP server built with Node.js and its built-in `http` module. Ordinary HTTP request methods (GET, POST, PUT, DELETE, …) for any URL path are handled by the same catch-all handler; body-bearing methods such as GET and POST receive the plain-text greeting, while a `HEAD` request receives the same status and headers without a response body. A raw `CONNECT` request is not handled — Node routes it to a separate `connect` event, so the connection is closed with no response. (Source: package.json:L4, server.js:L35-L39)
 
 ## Table of Contents
 
@@ -19,7 +19,7 @@ A minimal "Hello, World!" HTTP server built with Node.js and its built-in `http`
 
 ## Overview
 
-`hello_world` (version 1.0.0) is a single-file Node.js application that starts an HTTP server on `127.0.0.1:3000` and routes every request through a single catch-all handler; body-bearing methods such as GET and POST receive `Hello, World!`, while a `HEAD` request receives the same status and headers with no body. It has no third-party dependencies and relies solely on the Node.js standard library. (Source: package.json:L2-L4, server.js:L16, L18-L19, L35-L39)
+`hello_world` (version 1.0.0) is a single-file Node.js application that starts an HTTP server on `127.0.0.1:3000` and routes ordinary HTTP requests (any method, any path) through a single catch-all handler; body-bearing methods such as GET and POST receive `Hello, World!`, while a `HEAD` request receives the same status and headers with no body. Special requests that Node dispatches to their own events instead of the `request` callback — notably `CONNECT` — are not handled. It has no third-party dependencies and relies solely on the Node.js standard library. (Source: package.json:L2-L4, server.js:L16, L18-L19, L35-L39)
 
 ### Architecture
 
@@ -35,7 +35,7 @@ _Source: server.js:L16, L18-L19, L35-L39, L49-L51_
 
 ## Features
 
-- **Catch-all HTTP endpoint** — every method and path is handled identically, returning HTTP `200` with `Content-Type: text/plain`; body-bearing methods such as GET and POST receive the `Hello, World!\n` body, while `HEAD` returns the same status and header with no body. (Source: server.js:L35-L39)
+- **Catch-all HTTP endpoint** — every ordinary request method (GET, POST, PUT, DELETE, …) and URL path delivered to the `request` callback is handled identically, returning HTTP `200` with `Content-Type: text/plain`; body-bearing methods such as GET and POST receive the `Hello, World!\n` body, while `HEAD` returns the same status and header with no body. A raw `CONNECT` request is routed by Node to a separate `connect` event and is not handled. (Source: server.js:L35-L39)
 - **Zero external dependencies** — only Node's built-in `http` module; the lockfile records no dependency tree. (Source: server.js:L16, package-lock.json:L1-L13)
 - **Single-file runtime** — the entire server lives in `server.js`. (Source: server.js:L16-L51)
 - **Plain-text responses** — `Content-Type: text/plain`. (Source: server.js:L37)
@@ -59,7 +59,7 @@ _Source: server.js:L16, package.json:L10, package-lock.json:L1-L13_
 node --version
 ```
 
-No dependencies need to be installed because the project has none.
+No dependencies need to be installed because the project has none. (Source: package.json:L1-L11, package-lock.json:L1-L13)
 
 ## Installation / Setup
 
@@ -94,17 +94,19 @@ The server listens on `127.0.0.1:3000` until the process is stopped (e.g. `Ctrl+
 
 ## API Documentation
 
-The server exposes a single **catch-all** endpoint and performs no routing: every combination of HTTP method and URL path invokes the same handler, which sets status `200` and `Content-Type: text/plain`. Body-bearing methods such as GET and POST receive the `Hello, World!\n` body; a `HEAD` request receives the identical status and header but, per HTTP semantics, no response body. (Source: server.js:L35-L39)
+The server exposes a single **catch-all** endpoint and performs no routing: every ordinary HTTP request method and URL path that Node delivers to the `request` callback invokes the same handler, which sets status `200` and `Content-Type: text/plain`. Body-bearing methods such as GET and POST receive the `Hello, World!\n` body; a `HEAD` request receives the identical status and header but, per HTTP semantics, no response body. Requests that Node routes to a separate event instead of `request` — notably `CONNECT` — are not handled and receive no response. (Source: server.js:L35-L39)
 
 | Property | Value |
 |----------|-------|
-| Methods | Any (GET, POST, PUT, DELETE, …) |
+| Methods | Ordinary request methods delivered to the `request` callback (GET, POST, PUT, DELETE, PATCH, OPTIONS, HEAD, …); `CONNECT` is not handled |
 | Path | Any (`/`, `/anything`, …) |
 | Status | `200 OK` |
 | `Content-Type` | `text/plain` |
 | Response body | `Hello, World!\n` (body-bearing methods such as GET/POST; see the HEAD note below) |
 
 > **HEAD requests:** Because the handler is a catch-all, a `HEAD` request is still handled and returns the same `200` status and `Content-Type: text/plain` header, but — per HTTP semantics — Node sends **no response body and no `Content-Length`** for `HEAD`. (Source: server.js:L35-L39)
+
+> **`CONNECT` requests:** A raw `CONNECT` request is **not** handled by this server. Node routes `CONNECT` to a separate `connect` event rather than the `request` callback; because no `connect` listener is registered, the connection is closed with **no HTTP response** (zero bytes). (Source: server.js:L35-L39)
 
 ### Request lifecycle
 
@@ -141,7 +143,7 @@ Content-Length: 14
 Hello, World!
 ```
 
-The same response is returned for any path and for other body-bearing methods — for example, `curl -i -X POST http://127.0.0.1:3000/any/path` returns the identical `200`, `text/plain`, `Content-Length: 14` response. A `HEAD` request (`curl -I http://127.0.0.1:3000/`) returns the same `200` status and `text/plain` header but no response body and no `Content-Length`.
+The same response is returned for any path and for other body-bearing methods — for example, `curl -i -X POST http://127.0.0.1:3000/any/path` returns the identical `200`, `text/plain`, `Content-Length: 14` response. A `HEAD` request (`curl -I http://127.0.0.1:3000/`) returns the same `200` status and `text/plain` header but no response body and no `Content-Length`. A raw `CONNECT` request is the one exception: Node routes it to a separate `connect` event, so it is not handled and the connection closes with no response.
 
 ## Configuration
 
