@@ -1,6 +1,6 @@
 # hello_world
 
-A minimal "Hello, World!" HTTP server built with Node.js and its built-in `http` module. Every request — regardless of HTTP method or URL path — receives the same plain-text greeting. (Source: package.json:L4, server.js:L6-L10)
+A minimal "Hello, World!" HTTP server built with Node.js and its built-in `http` module. Every request — regardless of HTTP method or URL path — is handled by the same catch-all handler; body-bearing methods such as GET and POST receive the plain-text greeting, while a `HEAD` request receives the same status and headers without a response body. (Source: package.json:L4, server.js:L35-L39)
 
 ## Table of Contents
 
@@ -19,7 +19,7 @@ A minimal "Hello, World!" HTTP server built with Node.js and its built-in `http`
 
 ## Overview
 
-`hello_world` (version 1.0.0) is a single-file Node.js application that starts an HTTP server on `127.0.0.1:3000` and responds to every request with `Hello, World!`. It has no third-party dependencies and relies solely on the Node.js standard library. (Source: package.json:L2-L4, server.js:L1)
+`hello_world` (version 1.0.0) is a single-file Node.js application that starts an HTTP server on `127.0.0.1:3000` and routes every request through a single catch-all handler; body-bearing methods such as GET and POST receive `Hello, World!`, while a `HEAD` request receives the same status and headers with no body. It has no third-party dependencies and relies solely on the Node.js standard library. (Source: package.json:L2-L4, server.js:L16, L18-L19, L35-L39)
 
 ### Architecture
 
@@ -31,14 +31,14 @@ flowchart LR
     D --> E[single request handler]
     E --> F[200 text/plain Hello, World!]
 ```
-_Source: server.js:L1,L3-L4,L6-L14_
+_Source: server.js:L16, L18-L19, L35-L39, L49-L51_
 
 ## Features
 
-- **Catch-all HTTP endpoint** — every method and path returns HTTP `200` with body `Hello, World!\n`. (Source: server.js:L6-L10)
-- **Zero external dependencies** — only Node's built-in `http` module; the lockfile records no dependency tree. (Source: server.js:L1, package-lock.json:L1-L13)
-- **Single-file runtime** — the entire server lives in `server.js`.
-- **Plain-text responses** — `Content-Type: text/plain`. (Source: server.js:L8)
+- **Catch-all HTTP endpoint** — every method and path is handled identically, returning HTTP `200` with `Content-Type: text/plain`; body-bearing methods such as GET and POST receive the `Hello, World!\n` body, while `HEAD` returns the same status and header with no body. (Source: server.js:L35-L39)
+- **Zero external dependencies** — only Node's built-in `http` module; the lockfile records no dependency tree. (Source: server.js:L16, package-lock.json:L1-L13)
+- **Single-file runtime** — the entire server lives in `server.js`. (Source: server.js:L16-L51)
+- **Plain-text responses** — `Content-Type: text/plain`. (Source: server.js:L37)
 
 ## Tech Stack
 
@@ -49,7 +49,7 @@ _Source: server.js:L1,L3-L4,L6-L14_
 | Dependencies | None |
 | License | MIT |
 
-_Source: server.js:L1, package.json:L10, package-lock.json:L1-L13_
+_Source: server.js:L16, package.json:L10, package-lock.json:L1-L13_
 
 ## Prerequisites
 
@@ -66,7 +66,7 @@ No dependencies need to be installed because the project has none.
 1. Clone the repository:
 
 ```bash
-git clone <repository-url>
+git clone <repository-url> hello_world
 cd hello_world
 ```
 
@@ -88,13 +88,13 @@ On startup the process logs:
 Server running at http://127.0.0.1:3000/
 ```
 
-_Source: server.js:L12-L14_
+_Source: server.js:L49-L51_
 
 The server listens on `127.0.0.1:3000` until the process is stopped (e.g. `Ctrl+C`).
 
 ## API Documentation
 
-The server exposes a single **catch-all** endpoint and performs no routing: every combination of HTTP method and URL path yields the identical response. (Source: server.js:L6-L10)
+The server exposes a single **catch-all** endpoint and performs no routing: every combination of HTTP method and URL path invokes the same handler, which sets status `200` and `Content-Type: text/plain`. Body-bearing methods such as GET and POST receive the `Hello, World!\n` body; a `HEAD` request receives the identical status and header but, per HTTP semantics, no response body. (Source: server.js:L35-L39)
 
 | Property | Value |
 |----------|-------|
@@ -102,7 +102,9 @@ The server exposes a single **catch-all** endpoint and performs no routing: ever
 | Path | Any (`/`, `/anything`, …) |
 | Status | `200 OK` |
 | `Content-Type` | `text/plain` |
-| Response body | `Hello, World!\n` |
+| Response body | `Hello, World!\n` (body-bearing methods such as GET/POST; see the HEAD note below) |
+
+> **HEAD requests:** Because the handler is a catch-all, a `HEAD` request is still handled and returns the same `200` status and `Content-Type: text/plain` header, but — per HTTP semantics — Node sends **no response body and no `Content-Length`** for `HEAD`. (Source: server.js:L35-L39)
 
 ### Request lifecycle
 
@@ -114,8 +116,9 @@ sequenceDiagram
     Client->>Server: HTTP request (any method, any path)
     Server->>Handler: invoke callback(req, res)
     Handler-->>Client: 200 OK, Content-Type text/plain, "Hello, World!\n"
+    Note over Handler,Client: Body shown is for GET/POST; a HEAD request returns the same status and header with no body
 ```
-_Source: server.js:L6-L10_
+_Source: server.js:L35-L39_
 
 ### Example
 
@@ -138,44 +141,44 @@ Content-Length: 14
 Hello, World!
 ```
 
-The same response is returned for any method or path, e.g. `curl -i -X POST http://127.0.0.1:3000/any/path`.
+The same response is returned for any path and for other body-bearing methods — for example, `curl -i -X POST http://127.0.0.1:3000/any/path` returns the identical `200`, `text/plain`, `Content-Length: 14` response. A `HEAD` request (`curl -I http://127.0.0.1:3000/`) returns the same `200` status and `text/plain` header but no response body and no `Content-Length`.
 
 ## Configuration
 
-The host and port are **hardcoded constants** in `server.js`. There are **no environment variables or command-line flags** to override them. (Source: server.js:L3-L4)
+The host and port are **hardcoded constants** in `server.js`. There are **no environment variables or command-line flags** to override them. (Source: server.js:L18-L19)
 
 | Constant | Value | Location |
 |----------|-------|----------|
-| `hostname` | `127.0.0.1` | server.js:L3 |
-| `port` | `3000` | server.js:L4 |
+| `hostname` | `127.0.0.1` | server.js:L18 |
+| `port` | `3000` | server.js:L19 |
 
 To change the bind address or port, edit these constants in `server.js` and restart the server.
 
 ## Inline Code Explanation
 
-Annotated walkthrough of `server.js` (Source: server.js:L1-L14):
+Annotated walkthrough of the executable statements in `server.js` (Source: server.js:L16, L18-L19, L35-L39, L49-L51):
 
 ```javascript
-const http = require('http');                     // L1: import Node's built-in HTTP module
+const http = require('http');                     // L16: import Node's built-in HTTP module
 
-const hostname = '127.0.0.1';                      // L3: loopback bind address (hardcoded)
-const port = 3000;                                 // L4: TCP port (hardcoded)
+const hostname = '127.0.0.1';                      // L18: loopback bind address (hardcoded)
+const port = 3000;                                 // L19: TCP port (hardcoded)
 
-const server = http.createServer((req, res) => {   // L6: create server; register request handler
-  res.statusCode = 200;                            // L7: always respond 200 OK
-  res.setHeader('Content-Type', 'text/plain');     // L8: plain-text response
-  res.end('Hello, World!\n');                      // L9: write body and end the response
-});                                                // L10: end of handler
+const server = http.createServer((req, res) => {   // L35: create server; register request handler
+  res.statusCode = 200;                            // L36: always respond 200 OK
+  res.setHeader('Content-Type', 'text/plain');     // L37: plain-text response
+  res.end('Hello, World!\n');                      // L38: write body and end the response
+});                                                // L39: end of handler
 
-server.listen(port, hostname, () => {              // L12: start listening on hostname:port
-  console.log(`Server running at http://${hostname}:${port}/`); // L13: log the running URL
-});                                                // L14: end of listen callback
+server.listen(port, hostname, () => {              // L49: start listening on hostname:port
+  console.log(`Server running at http://${hostname}:${port}/`); // L50: log the running URL
+});                                                // L51: end of listen callback
 ```
 
-- **L1** — Imports the standard-library `http` module; no third-party packages are used.
-- **L3–L4** — Define the hardcoded loopback host and port.
-- **L6–L10** — Create the HTTP server with a single handler that sets status `200`, a `text/plain` content type, and ends the response with `Hello, World!\n`.
-- **L12–L14** — Bind the server to `hostname:port` and log the reachable URL once listening.
+- **L16** — Imports the standard-library `http` module; no third-party packages are used.
+- **L18–L19** — Define the hardcoded loopback host and port.
+- **L35–L39** — Create the HTTP server with a single handler that sets status `200`, a `text/plain` content type, and ends the response with `Hello, World!\n`.
+- **L49–L51** — Bind the server to `hostname:port` and log the reachable URL once listening.
 
 ## Project Structure
 
@@ -203,7 +206,7 @@ node server.js
 
 4. For long-running deployments, run under a process supervisor (e.g. `systemd`, `pm2`) or a container runtime to restart on failure.
 
-> **Important — loopback bind:** The server binds to `127.0.0.1` (the loopback interface), so it is reachable **only from the same host** and is **not accessible from other machines or external networks**. Accepting remote connections would require changing the `hostname` constant in `server.js` (e.g. to `0.0.0.0`) — a code change outside this documentation's scope. There is also no built-in TLS/HTTPS or reverse proxy; production setups typically add these externally. (Source: server.js:L3,L12)
+> **Important — loopback bind:** The server binds to `127.0.0.1` (the loopback interface), so it is reachable **only from the same host** and is **not accessible from other machines or external networks**. Accepting remote connections would require changing the `hostname` constant in `server.js` (e.g. to `0.0.0.0`) — a code change outside this documentation's scope. There is also no built-in TLS/HTTPS or reverse proxy; production setups typically add these externally. (Source: server.js:L18, L49)
 
 ## License
 
